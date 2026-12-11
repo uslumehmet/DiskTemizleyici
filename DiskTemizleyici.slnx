@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DiskTemizleyici.Core/DiskTemizleyici.Core.csproj" />
+    <Project Path="src/DiskTemizleyici/DiskTemizleyici.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DiskTemizleyici.Tests/DiskTemizleyici.Tests.csproj" />
+  </Folder>
+</Solution>

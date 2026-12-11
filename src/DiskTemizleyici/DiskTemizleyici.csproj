@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <AssemblyName>DiskTemizleyici</AssemblyName>
+    <RootNamespace>DiskTemizleyici</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Disk Temizleyici</Product>
+    <Description>Windows için gereksiz dosyaları ve büyük dosyaları gösterip güvenle temizleyen araç.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DiskTemizleyici.Core\DiskTemizleyici.Core.csproj" />
+  </ItemGroup>
+
+</Project>
