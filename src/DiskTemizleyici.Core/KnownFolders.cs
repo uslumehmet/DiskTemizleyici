@@ -12,7 +12,8 @@ public sealed record KnownFolders(
     string Windows,
     string ProgramData,
     string SystemDrive,
-    IReadOnlyList<string> FixedDrives)
+    IReadOnlyList<string> FixedDrives,
+    string? UserSid = null)
 {
     /// <summary>Bu bilgisayarın gerçek klasörleri.</summary>
     public static KnownFolders FromEnvironment()
@@ -32,6 +33,7 @@ public sealed record KnownFolders(
             Windows: windows,
             ProgramData: Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             SystemDrive: systemDrive,
-            FixedDrives: fixedDrives);
+            FixedDrives: fixedDrives,
+            UserSid: OperatingSystem.IsWindows() ? System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value : null);
     }
 }

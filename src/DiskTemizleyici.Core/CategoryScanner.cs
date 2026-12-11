@@ -79,9 +79,3 @@ public static class CategoryScanner
         }
     }
 }
-
-/// <summary>Geri Dönüşüm Kutusu taraması; Task 4'te dolduruluyor.</summary>
-internal static class RecycleBinScanner
-{
-    public static IEnumerable<FoundFile> Scan(string recycleBinFolder, CancellationToken ct) => [];
-}

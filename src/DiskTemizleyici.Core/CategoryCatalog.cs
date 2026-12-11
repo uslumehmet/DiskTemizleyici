@@ -86,7 +86,8 @@ public static class CategoryCatalog
             T("Bu dosyalar kalıcı olarak silinir ve artık geri alınamaz. Önce listede geri isteyebileceğiniz bir şey olmadığından emin olun.",
               "These files are deleted permanently and can no longer be restored. First make sure the list has nothing you may want back."),
             T("Geri Dönüşüm Kutusu'nu boşaltırsanız {0} yer açılır.", "Emptying the Recycle Bin frees {0}."),
-            f.FixedDrives.Select(d => Dir(Path.Combine(d, "$Recycle.Bin"))).ToList(),
+            // Yalnızca bu kullanıcının kutusu; uygulama yönetici olarak çalıştığı için diğer kullanıcılarınkini de görebilirdi.
+            f.FixedDrives.Select(d => Dir(Path.Combine(d, "$Recycle.Bin", f.UserSid ?? "_"))).ToList(),
             IncludedByDefault: false, UncheckRecentFiles: false));
 
         // ------------------------------------------------------------ Öneriler: geliştirici önbellekleri
