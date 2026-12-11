@@ -6,9 +6,9 @@ A small Windows app that cleans up unneeded files to free disk space. It shows e
 
 **[Download DiskTemizleyici.exe](https://github.com/uslumehmet/DiskTemizleyici/releases/latest/download/DiskTemizleyici.exe)** · Windows 10 / 11 · No installation needed
 
-![Suggestions](docs/oneriler.png)
+![Suggestions](docs/suggestions.png)
 
-![Large files](docs/buyuk-dosyalar.png)
+![Large files](docs/large-files.png)
 
 ## What it does
 
