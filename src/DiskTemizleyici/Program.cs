@@ -1,3 +1,5 @@
+using DiskTemizleyici.Core;
+
 namespace DiskTemizleyici;
 
 internal static class Program
@@ -6,6 +8,9 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form());
+        var store = new SettingsStore();
+        var settings = store.Load() ?? new AppSettings();
+        Lang.Current = settings.Language ?? Lang.Detect();
+        Application.Run(new MainForm(store, settings));
     }
 }

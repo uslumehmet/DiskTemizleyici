@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,6 +9,7 @@
     <AssemblyName>DiskTemizleyici</AssemblyName>
     <RootNamespace>DiskTemizleyici</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Disk Temizleyici</Product>
     <Description>Windows için gereksiz dosyaları ve büyük dosyaları gösterip güvenle temizleyen araç.</Description>
   </PropertyGroup>

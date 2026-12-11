@@ -195,9 +195,9 @@ public static class CategoryCatalog
     private static CleanupCategory Package(string id, string tool, string name, string accusative, string deletes,
         IReadOnlyList<CategoryRoot> roots) =>
         Suggestion(id, name, deletes,
-            T($"Kurulu programlarınız ve projeleriniz çalışmaya devam eder. {tool} bir paketi yeniden gerektiğinde internetten tekrar indirir, bu yüzden ilk kurulum ya da derleme biraz uzun sürer.",
-              $"Your installed programs and projects keep working. {tool} downloads a package again from the internet when it is needed, so the first install or build takes longer."),
-            IsEnglish ? $"Deleting {accusative} frees {{0}}." : $"{accusative[0..1].ToUpperInvariant()}{accusative[1..]} silerseniz {{0}} yer açılır.",
+            T($"Programlarınız ve projeleriniz çalışmaya devam eder. {tool} gereken paketleri bir sonraki kurulumda ya da derlemede internetten yeniden indirir, bu ilk seferde biraz zaman alır.",
+              $"Your programs and projects keep working. {tool} downloads the packages it needs again on the next install or build, which takes a little longer the first time."),
+            IsEnglish ? $"Deleting {accusative} frees {{0}}." : $"{accusative} silerseniz {{0}} yer açılır.",
             roots);
 
     private static CleanupCategory Browser(string id, string browser, IReadOnlyList<CategoryRoot> roots) =>
