@@ -86,6 +86,17 @@ public class BigFileTests
         Assert.NotNull(file.Note);
     }
 
+    [Theory]
+    [InlineData(null, 1, true, true)]    // Bu bilgisayardaki durum: HibernateEnabled yok, varsayılan açık, dosya var
+    [InlineData(null, null, true, true)] // Kayıt defterinde bilgi yok ama hiberfil.sys var
+    [InlineData(1, null, false, true)]
+    [InlineData(0, 1, false, false)]     // Açıkça kapatılmış
+    [InlineData(0, null, true, true)]    // Dosya duruyorsa yer kaplıyordur, kapatılabilir
+    [InlineData(null, 0, false, false)]
+    [InlineData(null, null, false, null)]
+    public void Hibernation_state_is_resolved(int? enabled, int? enabledDefault, bool fileExists, bool? expected) =>
+        Assert.Equal(expected, PowerCfg.IsHibernationOn(enabled, enabledDefault, fileExists));
+
     [Fact]
     public void PowerCfg_args()
     {

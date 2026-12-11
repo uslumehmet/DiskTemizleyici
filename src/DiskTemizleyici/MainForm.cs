@@ -10,7 +10,7 @@ internal sealed class MainForm : Form
     private readonly Icon? _appIcon;
     private readonly Font _headerFont;
     private readonly Label _driveLabel;
-    private readonly ProgressBar _driveBar;
+    private readonly DriveBar _driveBar;
     private readonly Label _driveText;
     private readonly ComboBox _languageBox;
     private readonly TabControl _tabs;
@@ -36,7 +36,7 @@ internal sealed class MainForm : Form
         _headerFont = new Font(Font.FontFamily, 9.75f, FontStyle.Bold);
 
         _driveLabel = new Label { AutoSize = true, Font = _headerFont, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 8, 0) };
-        _driveBar = new ProgressBar { Width = 260, Height = 18, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 10, 0) };
+        _driveBar = new DriveBar { Width = 260, Height = 14, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 0) };
         _driveText = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 0, 0) };
         var languageLabel = new Label { AutoSize = true, Text = "Dil / Language:", Anchor = AnchorStyles.Right, Margin = new Padding(3, 4, 3, 0) };
         _languageBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Anchor = AnchorStyles.Right };
@@ -130,8 +130,7 @@ internal sealed class MainForm : Form
             var drive = new DriveInfo(KnownFolders.FromEnvironment().SystemDrive);
             long used = drive.TotalSize - drive.TotalFreeSpace;
             _driveLabel.Text = drive.Name.TrimEnd('\\');
-            _driveBar.Maximum = 1000;
-            _driveBar.Value = (int)Math.Clamp(used * 1000 / Math.Max(1, drive.TotalSize), 0, 1000);
+            _driveBar.Fraction = (double)used / Math.Max(1, drive.TotalSize);
             _driveText.Text = Lang.T(
                 $"{SizeText.Format(used)} / {SizeText.Format(drive.TotalSize)} dolu · {SizeText.Format(drive.TotalFreeSpace)} boş",
                 $"{SizeText.Format(used)} / {SizeText.Format(drive.TotalSize)} used · {SizeText.Format(drive.TotalFreeSpace)} free");

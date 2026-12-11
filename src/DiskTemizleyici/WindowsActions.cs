@@ -67,14 +67,33 @@ internal static class WindowsActions
     /// <summary>Hazırda bekletme açıksa true, kapalıysa false; bilinemiyorsa null.</summary>
     public static bool? IsHibernationEnabled()
     {
+        int? enabled = null;
+        int? enabledDefault = null;
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power");
-            return key?.GetValue("HibernateEnabled") is int value ? value != 0 : null;
+            enabled = key?.GetValue("HibernateEnabled") as int?;
+            enabledDefault = key?.GetValue("HibernateEnabledDefault") as int?;
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return null;
+        }
+
+        return PowerCfg.IsHibernationOn(enabled, enabledDefault, HiberfilExists());
+    }
+
+    /// <summary>hiberfil.sys Windows tarafından kilitli tutulur; varlığı sürücü kökünün listesinden anlaşılır.</summary>
+    private static bool HiberfilExists()
+    {
+        try
+        {
+            string root = KnownFolders.FromEnvironment().SystemDrive;
+            var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+            return new DirectoryInfo(root).EnumerateFiles("hiberfil.sys", options).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

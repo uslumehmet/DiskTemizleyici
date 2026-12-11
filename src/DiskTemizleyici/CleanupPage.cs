@@ -220,21 +220,32 @@ internal sealed class CleanupPage : UserControl
                 }
 
                 var state = new CategoryState(scan, now);
-                if (IsDisposed || !IsHandleCreated)
+
+                // Sekme henüz hiç açılmadıysa bu sayfanın kendi penceresi yoktur; BeginInvoke o zaman ana pencereyi kullanır.
+                // Yalnızca pencere kapanmışsa güncelleme atlanır.
+                if (IsDisposed)
                 {
                     return ValueTask.CompletedTask;
                 }
 
-                BeginInvoke(() =>
+                try
                 {
-                    item.State = state;
-                    _progressBar.Value = Math.Min(_progressBar.Maximum, ++done);
-                    _categoryList.Invalidate();
-                    if (_categoryList.SelectedCategory == item)
+                    BeginInvoke(() =>
                     {
-                        ShowSelected();
-                    }
-                });
+                        item.State = state;
+                        _progressBar.Value = Math.Min(_progressBar.Maximum, ++done);
+                        _categoryList.Invalidate();
+                        if (_categoryList.SelectedCategory == item)
+                        {
+                            ShowSelected();
+                        }
+                    });
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+                {
+                    // Pencere tam bu sırada kapandı.
+                }
+
                 return ValueTask.CompletedTask;
             });
         }
