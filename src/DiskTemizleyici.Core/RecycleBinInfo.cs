@@ -132,7 +132,9 @@ internal static class RecycleBinScanner
             }
             else if (Directory.Exists(content))
             {
-                long size = FileWalker.Enumerate(content, "*", recursive: true, ct).Sum(f => f.Length);
+                // Bağlantı (junction) ise gösterdiği klasör sayılmaz; silinince yalnızca bağlantı gider.
+                bool isLink = File.GetAttributes(content).HasFlag(FileAttributes.ReparsePoint);
+                long size = isLink ? 0 : FileWalker.Enumerate(content, "*", recursive: true, ct).Sum(f => f.Length);
                 found.Add(new FoundFile(content, size, deleted, folder, entry?.OriginalPath, info.FullName, IsDirectory: true));
             }
         }

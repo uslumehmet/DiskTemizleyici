@@ -204,6 +204,27 @@ public class DeleterTests
     }
 
     [Fact]
+    public void Recycled_junction_is_removed_without_touching_its_target()
+    {
+        using var dir = new TempDir();
+        string sid = dir.Dir(@"$Recycle.Bin\S-1-5-21-test");
+        string target = dir.File(@"Belgeler\tez.docx", 50);
+        File.SetAttributes(target, FileAttributes.ReadOnly);
+        File.WriteAllBytes(Path.Combine(sid, "$IJJJ"), RecycleBinTests.InfoV2(@"C:\kisayol", 0, Now));
+        TempDir.Junction(Path.Combine(sid, "$RJJJ"), Path.Combine(dir.Path, "Belgeler"));
+        var entry = Assert.Single(ScanFolder(sid, kind: CategoryKind.RecycleBin).Files);
+        Assert.Equal(0, entry.Size); // Bağlantının gösterdiği klasörün boyutu sayılmaz.
+
+        var result = SafeDeleter.DeletePermanently([entry]);
+
+        Assert.True(File.Exists(target));
+        Assert.True(File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly));
+        Assert.False(Directory.Exists(Path.Combine(sid, "$RJJJ")));
+        Assert.Equal(1, result.Deleted);
+        Assert.Equal(0, result.FreedBytes);
+    }
+
+    [Fact]
     public void Cancel_stops_and_reports()
     {
         using var dir = new TempDir();

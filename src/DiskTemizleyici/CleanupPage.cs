@@ -208,7 +208,23 @@ internal sealed class CleanupPage : UserControl
         {
             await Parallel.ForEachAsync(_items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token }, (item, ct) =>
             {
-                var state = new CategoryState(CategoryScanner.Scan(item.Category, ct), now);
+                CategoryScan scan;
+                try
+                {
+                    scan = CategoryScanner.Scan(item.Category, ct);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Tarama sırasında silinen ya da kilitlenen bir dosya: kategori boş gösterilir, uygulama çökmez.
+                    scan = new CategoryScan(item.Category, []);
+                }
+
+                var state = new CategoryState(scan, now);
+                if (IsDisposed || !IsHandleCreated)
+                {
+                    return ValueTask.CompletedTask;
+                }
+
                 BeginInvoke(() =>
                 {
                     item.State = state;
@@ -228,6 +244,11 @@ internal sealed class CleanupPage : UserControl
 
         // BeginInvoke ile sıraya giren son güncellemeler işlensin.
         await Task.Yield();
+        if (IsDisposed)
+        {
+            return;
+        }
+
         SetBusy(false, 0);
         if (_section == CleanupSection.Suggestion)
         {
@@ -417,6 +438,11 @@ internal sealed class CleanupPage : UserControl
             SafeDeleter.RemoveEmptyFolders(roots);
             return deleted;
         });
+
+        if (IsDisposed)
+        {
+            return;
+        }
 
         string? hibernationError = null;
         bool hibernationDone = false;

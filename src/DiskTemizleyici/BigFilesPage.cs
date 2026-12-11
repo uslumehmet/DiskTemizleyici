@@ -185,6 +185,11 @@ internal sealed class BigFilesPage : UserControl
             _statusLabel.Text = Lang.T("Tarama durduruldu.", "Scan stopped.");
         }
 
+        if (IsDisposed)
+        {
+            return;
+        }
+
         _marked.Clear();
         ShowFiles();
         SetBusy(false);

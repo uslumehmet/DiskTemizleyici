@@ -149,6 +149,13 @@ public static class SafeDeleter
             return null;
         }
 
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        {
+            // Geri Dönüşüm Kutusu'na atılmış bir bağlantı: yalnızca bağlantının kendisi silinir, gösterdiği klasöre dokunulmaz.
+            Directory.Delete(path, recursive: false);
+            return 0;
+        }
+
         long size = 0;
         foreach (var file in FileWalker.Enumerate(path, "*", recursive: true, ct))
         {
