@@ -234,6 +234,7 @@ internal sealed class CleanupPage : UserControl
             // Öneriler en çok yer açandan en aza doğru sıralanır.
             _items = _items.OrderByDescending(i => i.CanInclude).ThenByDescending(i => i.Size).ToList();
             _categoryList.SetItems(_items);
+            _categoryList.SelectFirst();
         }
         else
         {

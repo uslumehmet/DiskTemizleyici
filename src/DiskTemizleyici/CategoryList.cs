@@ -38,11 +38,13 @@ internal sealed class CategoryList : ScrollableControl
     private static readonly Color LabelColor = Color.FromArgb(90, 90, 90);
     private static readonly Color SeparatorColor = Color.FromArgb(225, 228, 232);
     private static readonly Color SelectedBack = Color.FromArgb(229, 241, 251);
+    private static readonly Color SavingsColor = Color.FromArgb(16, 110, 60);
     private const TextFormatFlags WrapFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
     private const TextFormatFlags LineFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
 
     private readonly Font _boldFont;
     private readonly Font _smallFont;
+    private readonly Font _savingsFont;
     private List<CategoryItem> _items = [];
     private List<Rectangle> _rows = [];
     private int _selected = -1;
@@ -57,6 +59,7 @@ internal sealed class CategoryList : ScrollableControl
         TabStop = true;
         _boldFont = new Font(Font.FontFamily, 9.75f, FontStyle.Bold);
         _smallFont = new Font(Font.FontFamily, 8.25f);
+        _savingsFont = new Font(Font.FontFamily, 8.25f, FontStyle.Bold);
     }
 
     /// <summary>Seçili kategori değişince.</summary>
@@ -66,6 +69,13 @@ internal sealed class CategoryList : ScrollableControl
     public event EventHandler? IncludedChanged;
 
     public CategoryItem? SelectedCategory => _selected >= 0 && _selected < _items.Count ? _items[_selected] : null;
+
+    /// <summary>Listenin başına döner ve ilk kategoriyi seçer.</summary>
+    public void SelectFirst()
+    {
+        AutoScrollPosition = Point.Empty;
+        Select(_items.Count > 0 ? 0 : -1, force: true);
+    }
 
     public void SetItems(IReadOnlyList<CategoryItem> items)
     {
@@ -131,13 +141,13 @@ internal sealed class CategoryList : ScrollableControl
         return state.Scan.Files.Count == 0 ? Lang.T("Boş", "Empty") : SizeText.Format(item.Size);
     }
 
-    private static string Description(CategoryItem item)
-    {
-        var c = item.Category;
-        string text = Lang.T("Ne siler: ", "What it deletes: ") + c.WhatItDeletes + "\n"
-            + Lang.T("Silersem ne olur: ", "What happens: ") + c.WhatHappens;
-        return c.Section == CleanupSection.Suggestion && item.CanInclude ? c.Savings(item.Size) + "\n" + text : text;
-    }
+    private static string Description(CategoryItem item) =>
+        Lang.T("Ne siler: ", "What it deletes: ") + item.Category.WhatItDeletes + "\n"
+        + Lang.T("Silersem ne olur: ", "What happens: ") + item.Category.WhatHappens;
+
+    /// <summary>Önerilerde adın altında öne çıkan cümle: "npm önbelleğini silerseniz 1,9 GB yer açılır."</summary>
+    private static string? Savings(CategoryItem item) =>
+        item.Category.Section == CleanupSection.Suggestion && item.CanInclude ? item.Category.Savings(item.Size) : null;
 
     // ------------------------------------------------------------------ ölçme ve çizme
 
@@ -165,6 +175,11 @@ internal sealed class CategoryList : ScrollableControl
     {
         int textWidth = Math.Max(LogicalToDeviceUnits(100), width - TextLeft - Pad);
         int body = TextRenderer.MeasureText(g, Description(item), _smallFont, new Size(textWidth, int.MaxValue), WrapFlags).Height;
+        if (Savings(item) is { } savings)
+        {
+            body += TextRenderer.MeasureText(g, savings, _savingsFont, new Size(textWidth, int.MaxValue), WrapFlags).Height + LogicalToDeviceUnits(2);
+        }
+
         return Pad + TitleHeight(g) + LogicalToDeviceUnits(3) + body + Pad;
     }
 
@@ -212,7 +227,15 @@ internal sealed class CategoryList : ScrollableControl
         var sizeArea = new Rectangle(bounds.Right - sizeWidth - Pad, bounds.Top + Pad, sizeWidth, titleHeight);
         TextRenderer.DrawText(g, size, _boldFont, sizeArea, item.CanInclude ? SizeColor : SystemColors.GrayText, LineFlags);
 
-        var bodyArea = Rectangle.FromLTRB(left, titleArea.Bottom + LogicalToDeviceUnits(3), bounds.Right - Pad, bounds.Bottom - Pad + 2);
+        int top = titleArea.Bottom + LogicalToDeviceUnits(3);
+        if (Savings(item) is { } savings)
+        {
+            var savingsArea = Rectangle.FromLTRB(left, top, bounds.Right - Pad, bounds.Bottom);
+            TextRenderer.DrawText(g, savings, _savingsFont, savingsArea, SavingsColor, WrapFlags);
+            top += TextRenderer.MeasureText(g, savings, _savingsFont, new Size(savingsArea.Width, int.MaxValue), WrapFlags).Height + LogicalToDeviceUnits(2);
+        }
+
+        var bodyArea = Rectangle.FromLTRB(left, top, bounds.Right - Pad, bounds.Bottom - Pad + 2);
         TextRenderer.DrawText(g, Description(item), _smallFont, bodyArea, LabelColor, WrapFlags);
 
         using var line = new Pen(SeparatorColor);
@@ -356,6 +379,7 @@ internal sealed class CategoryList : ScrollableControl
         {
             _boldFont.Dispose();
             _smallFont.Dispose();
+            _savingsFont.Dispose();
         }
 
         base.Dispose(disposing);
