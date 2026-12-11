@@ -39,7 +39,7 @@ internal sealed class CleanupPage : UserControl
         Padding = new Padding(8);
         _headerFont = new Font(Font.FontFamily, 9.75f, FontStyle.Bold);
 
-        _introLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8) };
+        _introLabel = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, 8) };
 
         _categoryList = new CategoryList { Dock = DockStyle.Fill };
         _categoryList.SelectedIndexChanged += (_, _) => ShowSelected();
@@ -112,6 +112,7 @@ internal sealed class CleanupPage : UserControl
         bottom.Controls.Add(_cleanButton, 4, 0);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -131,6 +132,13 @@ internal sealed class CleanupPage : UserControl
     public void Cancel() => _cts?.Cancel();
 
     // ------------------------------------------------------------------ metinler
+
+    /// <summary>Uzun giriş metni sayfanın genişliğinde alt satıra geçsin.</summary>
+    protected override void OnClientSizeChanged(EventArgs e)
+    {
+        base.OnClientSizeChanged(e);
+        _introLabel.MaximumSize = new Size(Math.Max(100, ClientSize.Width - Padding.Horizontal - 8), 0);
+    }
 
     public void ApplyTexts()
     {

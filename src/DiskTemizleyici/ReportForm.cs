@@ -7,9 +7,12 @@ internal sealed class ReportForm : Form
 {
     /// <param name="hibernationOff">Hazırda bekletme bu temizlikte kapatıldıysa.</param>
     /// <param name="hibernationError">Hazırda bekletme kapatılamadıysa nedeni.</param>
-    public ReportForm(DeleteResult result, bool hibernationOff, string? hibernationError, string? title = null)
+    /// <param name="recycled">Dosyalar silinmeyip Geri Dönüşüm Kutusu'na gönderildiyse (Büyük Dosyalar sekmesi).</param>
+    public ReportForm(DeleteResult result, bool hibernationOff, string? hibernationError, bool recycled = false)
     {
-        Text = title ?? Lang.T("Temizlik tamamlandı", "Cleanup finished");
+        Text = recycled
+            ? Lang.T("Geri Dönüşüm Kutusu'na gönderildi", "Sent to the Recycle Bin")
+            : Lang.T("Temizlik tamamlandı", "Cleanup finished");
         AutoScaleMode = AutoScaleMode.Font;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
@@ -22,9 +25,14 @@ internal sealed class ReportForm : Form
 
         var lines = new List<string>
         {
-            Lang.T(
-                $"{SizeText.Count(result.Deleted)} dosya silindi, {SizeText.Format(result.FreedBytes)} yer açıldı.",
-                $"{SizeText.Count(result.Deleted)} files deleted, {SizeText.Format(result.FreedBytes)} freed."),
+            // Geri Dönüşüm Kutusu'ndaki dosyalar yer kaplamaya devam eder; "yer açıldı" demek yanlış olurdu.
+            recycled
+                ? Lang.T(
+                    $"{SizeText.Count(result.Deleted)} dosya ({SizeText.Format(result.FreedBytes)}) Geri Dönüşüm Kutusu'na gönderildi. Bu yer, Geri Dönüşüm Kutusu boşaltılınca açılır; bunu Gereksiz Dosyalar sekmesinden yapabilirsiniz.",
+                    $"{SizeText.Count(result.Deleted)} files ({SizeText.Format(result.FreedBytes)}) were sent to the Recycle Bin. The space is freed when the Recycle Bin is emptied, which you can do on the Junk Files tab.")
+                : Lang.T(
+                    $"{SizeText.Count(result.Deleted)} dosya silindi, {SizeText.Format(result.FreedBytes)} yer açıldı.",
+                    $"{SizeText.Count(result.Deleted)} files deleted, {SizeText.Format(result.FreedBytes)} freed."),
         };
         if (result.Cancelled)
         {
@@ -44,8 +52,12 @@ internal sealed class ReportForm : Form
         if (result.Skipped.Count > 0)
         {
             lines.Add(Lang.T(
-                $"{SizeText.Count(result.Skipped.Count)} dosya atlandı (aşağıda nedenleriyle). Çoğu, o an açık bir programın kullandığı dosyalardır.",
-                $"{SizeText.Count(result.Skipped.Count)} files were skipped (reasons below). Most are files an open program was using."));
+                $"{SizeText.Count(result.Skipped.Count)} dosya atlandı (aşağıda nedenleriyle).",
+                $"{SizeText.Count(result.Skipped.Count)} files were skipped (reasons below)."));
+            if (!recycled)
+            {
+                lines.Add(Lang.T("Çoğu, o an açık bir programın kullandığı dosyalardır.", "Most are files an open program was using."));
+            }
         }
 
         var summary = new Label

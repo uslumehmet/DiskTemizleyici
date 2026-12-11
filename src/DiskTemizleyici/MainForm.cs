@@ -18,6 +18,8 @@ internal sealed class MainForm : Form
     private readonly TabPage _suggestionTab;
     private readonly CleanupPage _junkPage;
     private readonly CleanupPage _suggestionPage;
+    private readonly TabPage _bigFilesTab;
+    private readonly BigFilesPage _bigFilesPage;
 
     public MainForm(SettingsStore store, AppSettings settings)
     {
@@ -63,8 +65,19 @@ internal sealed class MainForm : Form
         _junkTab.Controls.Add(_junkPage);
         _suggestionTab = new TabPage { UseVisualStyleBackColor = true };
         _suggestionTab.Controls.Add(_suggestionPage);
+        _bigFilesPage = new BigFilesPage(settings, store);
+        _bigFilesPage.FilesRecycled += (_, _) =>
+        {
+            // Geri Dönüşüm Kutusu'nun boyutu değişti; Gereksiz Dosyalar sekmesi yeniden taranır.
+            if (!_junkPage.IsBusy)
+            {
+                _junkPage.Analyze();
+            }
+        };
+        _bigFilesTab = new TabPage { UseVisualStyleBackColor = true };
+        _bigFilesTab.Controls.Add(_bigFilesPage);
         _tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
-        _tabs.TabPages.AddRange([_junkTab, _suggestionTab]);
+        _tabs.TabPages.AddRange([_junkTab, _suggestionTab, _bigFilesTab]);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -89,8 +102,10 @@ internal sealed class MainForm : Form
         Text = Lang.T("Disk Temizleyici", "Disk Cleaner");
         _junkTab.Text = Lang.T("Gereksiz Dosyalar", "Junk Files");
         _suggestionTab.Text = Lang.T("Öneriler", "Suggestions");
+        _bigFilesTab.Text = Lang.T("Büyük Dosyalar", "Large Files");
         _junkPage.ApplyTexts();
         _suggestionPage.ApplyTexts();
+        _bigFilesPage.ApplyTexts();
         UpdateDrive();
     }
 
@@ -131,6 +146,7 @@ internal sealed class MainForm : Form
     {
         _junkPage.Cancel();
         _suggestionPage.Cancel();
+        _bigFilesPage.Cancel();
         base.OnFormClosing(e);
     }
 
