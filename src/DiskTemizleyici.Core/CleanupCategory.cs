@@ -8,6 +8,9 @@ public enum CleanupSection
 
     /// <summary>Öneriler: yer açar ama bir bedeli vardır.</summary>
     Suggestion,
+
+    /// <summary>Artık Klasörler: kaldırılmış programlardan kalanlar.</summary>
+    Leftover,
 }
 
 public enum CategoryKind
@@ -20,6 +23,9 @@ public enum CategoryKind
 
     /// <summary>Dosya silinmez; hazırda bekletme powercfg ile kapatılır.</summary>
     Hibernation,
+
+    /// <summary>Kaldırılmış bir programdan kalan klasörlerdeki dosyalar Geri Dönüşüm Kutusu'na gönderilir.</summary>
+    Leftover,
 }
 
 /// <summary>Bir kategorinin taradığı klasör (ya da tek dosya).</summary>

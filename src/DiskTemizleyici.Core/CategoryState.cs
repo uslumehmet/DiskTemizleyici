@@ -6,8 +6,11 @@ public static class DefaultMarks
     /// <summary>Bundan daha yeni geçici dosyalar baştan işaretsizdir; o an çalışan bir kurulum kullanıyor olabilir.</summary>
     public static readonly TimeSpan RecentWindow = TimeSpan.FromHours(24);
 
+    /// <summary>Artık klasörlerde oyun kayıtları baştan işaretsizdir; diğer kategorilerde yeni dosyalar (ayarlıysa).</summary>
     public static bool IsMarked(CleanupCategory category, FoundFile file, DateTime nowUtc) =>
-        !(category.UncheckRecentFiles && IsRecent(file, nowUtc));
+        category.Kind == CategoryKind.Leftover
+            ? !SaveFiles.IsSave(file.Path, file.Root)
+            : !(category.UncheckRecentFiles && IsRecent(file, nowUtc));
 
     public static bool IsRecent(FoundFile file, DateTime nowUtc) => nowUtc - file.LastWriteTimeUtc < RecentWindow;
 }
