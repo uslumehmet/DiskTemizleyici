@@ -19,6 +19,17 @@ public class InstalledSoftwareTests
         Assert.Equal(expected, installed.MatchesName(folder));
     }
 
+    [Theory]
+    [InlineData("Arduino15", true)]       // kurulu "Arduino IDE 2.3.8"in kart paketleri klasörü
+    [InlineData("arduino-cli", true)]
+    [InlineData("TheGame", false)]        // "The Document Foundation"ın ilk kelimesi 4 harften kısa
+    [InlineData("Hogwarts Legacy", false)]
+    public void First_word_matching(string folder, bool expected)
+    {
+        var installed = new InstalledSoftware(["Arduino IDE 2.3.8", "The Document Foundation"], []);
+        Assert.Equal(expected, installed.MatchesName(folder));
+    }
+
     [Fact]
     public void Short_installed_names_are_dropped()
     {

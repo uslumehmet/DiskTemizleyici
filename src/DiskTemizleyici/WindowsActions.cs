@@ -38,6 +38,39 @@ internal static class WindowsActions
         }
     }
 
+    /// <summary>
+    /// Klasörü içindekilerle birlikte Geri Dönüşüm Kutusu'na gönderir; <see cref="SendToRecycleBin"/> ile aynı sözleşme.
+    /// Klasör bir bağlantıysa dokunulmaz: Windows bağlantının gösterdiği klasörün içindekileri de gönderebilirdi.
+    /// </summary>
+    public static string? SendFolderToRecycleBin(string path)
+    {
+        if (!HasRecycleBin(path))
+        {
+            return Lang.T(
+                "Bu sürücüde Geri Dönüşüm Kutusu yok, kalıcı silinmemesi için dokunulmadı.",
+                "This drive has no Recycle Bin, so the folder was left alone instead of being deleted permanently.");
+        }
+
+        try
+        {
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            {
+                return Lang.T("Güvenlik: klasör bir bağlantı, dokunulmadı.", "Safety: the folder is a link, so it was left alone.");
+            }
+
+            FileSystem.DeleteDirectory(path, UIOption.AllDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+            return Directory.Exists(path) ? Lang.T("Klasör silinemedi.", "The folder could not be deleted.") : null;
+        }
+        catch (OperationCanceledException)
+        {
+            return Lang.T("Vazgeçildi.", "Cancelled.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return ex.Message;
+        }
+    }
+
     private static bool HasRecycleBin(string path)
     {
         try

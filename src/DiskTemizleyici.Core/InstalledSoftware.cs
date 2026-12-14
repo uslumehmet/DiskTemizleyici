@@ -13,12 +13,18 @@ public sealed class InstalledSoftware
     /// <summary>Bundan kısa adlar eşleştirmeye katılmaz ("Go" her şeyle eşleşirdi).</summary>
     public const int MinimumNameLength = 3;
 
+    /// <summary>İlk kelime eşleştirmesinde kelime en az bu kadar harf olmalı ("The" gibi kelimeler katılmaz).</summary>
+    public const int MinimumFirstWordLength = 4;
+
     private readonly HashSet<string> _names;
+    private readonly HashSet<string> _firstWords;
     private readonly List<string> _paths;
 
     public InstalledSoftware(IEnumerable<string> names, IEnumerable<string> paths)
     {
-        _names = names.Select(Normalize).Where(n => n.Length >= MinimumNameLength).ToHashSet(StringComparer.Ordinal);
+        var nameList = names.ToList();
+        _names = nameList.Select(Normalize).Where(n => n.Length >= MinimumNameLength).ToHashSet(StringComparer.Ordinal);
+        _firstWords = nameList.Select(FirstWord).Where(w => w.Length >= MinimumFirstWordLength).ToHashSet(StringComparer.Ordinal);
         _paths = paths.Select(FullPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -32,12 +38,25 @@ public sealed class InstalledSoftware
     public static string Normalize(string name) =>
         string.Concat(name.ToLowerInvariant().Where(char.IsLetterOrDigit));
 
-    /// <summary>Klasörün adı kurulu bir adı içeriyorsa ya da onun içinde geçiyorsa true.</summary>
+    /// <summary>
+    /// Klasörün adı kurulu bir adı içeriyorsa, onun içinde geçiyorsa ya da ikisinin ilk kelimesi aynıysa true.
+    /// İlk kelime kuralı, "Arduino IDE 2.3.8"in kullandığı <c>Arduino15</c> gibi klasörleri yakalar.
+    /// </summary>
     public bool MatchesName(string folderName)
     {
         string name = Normalize(folderName);
-        return name.Length >= MinimumNameLength && _names.Any(n => name.Contains(n, StringComparison.Ordinal) || n.Contains(name, StringComparison.Ordinal));
+        if (name.Length >= MinimumNameLength && _names.Any(n => name.Contains(n, StringComparison.Ordinal) || n.Contains(name, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        string first = FirstWord(folderName);
+        return first.Length >= MinimumFirstWordLength && _firstWords.Contains(first);
     }
+
+    /// <summary>Adın baştaki harflerden oluşan ilk kelimesi, küçük harfle: "Arduino15" → "arduino", "Arduino IDE" → "arduino".</summary>
+    private static string FirstWord(string name) =>
+        string.Concat(name.TrimStart().ToLowerInvariant().TakeWhile(char.IsLetter));
 
     /// <summary>Kurulu bir yol klasörün içindeyse ya da klasör kurulu bir yolun içindeyse true.</summary>
     public bool MatchesPath(string folderPath) =>
@@ -50,7 +69,7 @@ public sealed class InstalledSoftware
     public InstalledSoftware WithoutPathsAbove(IEnumerable<string> bases)
     {
         var baseList = bases.ToList();
-        return new InstalledSoftware(_names, _paths.Where(p => !baseList.Any(b => PathGuard.IsInside(b, p))));
+        return new InstalledSoftware(_names, _paths.Where(p => !baseList.Any(b => PathGuard.IsInside(b, p))), _firstWords);
     }
 
     /// <summary>
@@ -85,6 +104,12 @@ public sealed class InstalledSoftware
         {
             return null;
         }
+    }
+
+    private InstalledSoftware(IEnumerable<string> names, IEnumerable<string> paths, HashSet<string> firstWords)
+        : this(names, paths)
+    {
+        _firstWords = firstWords;
     }
 
     private static string? FullPath(string path)
