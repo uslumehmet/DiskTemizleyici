@@ -14,8 +14,11 @@ public static class PathGuard
     {
         string full = Normalize(path);
         string fullRoot = Normalize(root);
+
+        // Sürücü kökü (C:\) ayırıcıyla biter; ikinci bir ayırıcı eklenirse hiçbir yol eşleşmezdi.
+        string prefix = Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
         return full.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
-            || full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            || full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
