@@ -52,6 +52,26 @@ internal sealed class TempDir : IDisposable
         }
     }
 
+    /// <summary>Klasörün içeriğinin bu kullanıcı tarafından listelenmesini engeller ya da engeli kaldırır (icacls).</summary>
+    public static void DenyList(string folder, bool deny)
+    {
+        string user = Environment.UserDomainName + "\\" + Environment.UserName;
+        string arguments = deny ? $"\"{folder}\" /deny \"{user}\":(RD)" : $"\"{folder}\" /remove:d \"{user}\"";
+        var info = new ProcessStartInfo("icacls.exe", arguments)
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using var process = Process.Start(info)!;
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException("icacls başarısız: " + process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd());
+        }
+    }
+
     public void Dispose()
     {
         try

@@ -12,7 +12,7 @@ public static class SaveFiles
     /// </summary>
     private static readonly HashSet<string> SaveFolders = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SaveGames", "SaveGame", "Saves", "Save", "Saved Games", "SaveData",
+        "SaveGames", "SaveGame", "Saves", "Save", "Saved Games", "SavedGames", "SaveData",
     };
 
     /// <summary>Bu klasörlerin altındaki oyun klasörlerinde genelde yalnızca kayıt ve ayar bulunur.</summary>
@@ -28,8 +28,17 @@ public static class SaveFiles
             return true;
         }
 
-        string? parent = Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(root)));
+        string? parentFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(root));
+        string? parent = Path.GetFileName(parentFolder);
         if (parent is not null && SaveParents.Contains(parent))
+        {
+            return true;
+        }
+
+        // Unity oyunları kayıtlarını çoğu zaman doğrudan LocalLow\Şirket\Oyun içine yazar (ör. Hollow Knight'ın user1.dat'ı);
+        // hangi dosyanın kayıt olduğu adından anlaşılmaz, bu yüzden oradaki her şey kayıt sayılır.
+        if (Path.GetFileName(Path.GetDirectoryName(parentFolder ?? "")) is { } grandparent
+            && grandparent.Equals("LocalLow", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

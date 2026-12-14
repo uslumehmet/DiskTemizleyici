@@ -67,6 +67,28 @@ public class RecycleBatchTests
     }
 
     [Fact]
+    public void Unreadable_subfolder_keeps_folder_from_going_whole()
+    {
+        using var dir = new TempDir();
+        string g = dir.Dir("g");
+        string a = dir.File(@"g\a.bin", 10);
+        dir.File(@"g\S\secret.bin", 10);
+        string locked = Path.Combine(g, "S");
+        TempDir.DenyList(locked, deny: true);
+        try
+        {
+            var batch = Assert.Single(RecycleBatches.Plan([g], Marked(a)));
+
+            Assert.Equal(a, batch.Path);
+            Assert.False(batch.IsDirectory);
+        }
+        finally
+        {
+            TempDir.DenyList(locked, deny: false);
+        }
+    }
+
+    [Fact]
     public void Is_still_safe()
     {
         using var dir = new TempDir();

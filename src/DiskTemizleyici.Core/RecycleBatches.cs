@@ -11,7 +11,11 @@ public sealed record RecycleBatch(string Path, bool IsDirectory, string Root, in
 /// </summary>
 public static class RecycleBatches
 {
-    private static readonly EnumerationOptions Options = new() { AttributesToSkip = 0, IgnoreInaccessible = true };
+    /// <summary>
+    /// <c>IgnoreInaccessible</c> bilerek kapalı: okunamayan bir alt klasör boş sanılırsa, üstü içindeki görülmemiş
+    /// dosyalarla birlikte tek parça gönderilirdi. Böyle bir klasör hata verir ve aşağıda yakalanır.
+    /// </summary>
+    private static readonly EnumerationOptions Options = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
     /// <summary>
     /// Diski şimdi gezer; tarama listesine bakmaz. Böylece taramadan sonra eklenmiş, kullanıcının görmediği bir dosya

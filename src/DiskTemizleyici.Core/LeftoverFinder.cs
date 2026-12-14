@@ -55,6 +55,10 @@ public static class LeftoverRules
         "PlaceholderTileLogoFolder", "Publishers", "IsolatedStorage", "History", "Application Data",
         "Temporary Internet Files", "ElevatedDiagnostics", "Diagnostics", "Desktop", "Documents", "Favorites",
         "Templates", "regid.1991-06.com.microsoft", "ssh", "USOShared", "USOPrivate", "Application Verifier",
+        "Hyper-V",
+
+        // Kurulum kaydı olmadan kullanılan geliştirici araçları: npm'in global paketleri (Node.js'e aittir)
+        "npm",
 
         // Diğer sekmelerin temizlediği önbellekler
         "pip", "npm-cache", "Yarn", "NuGet",
@@ -63,8 +67,11 @@ public static class LeftoverRules
         "DiskTemizleyici",
     };
 
-    /// <summary>Sürücüler ve Windows bileşenleri çoğu zaman açık bir kurulum kaydı bırakmaz.</summary>
-    private static readonly string[] ExcludedPrefixes = ["Microsoft", "Windows", "Intel", "NVIDIA", "AMD", "Realtek"];
+    /// <summary>
+    /// Sürücüler ve Windows bileşenleri çoğu zaman açık bir kurulum kaydı bırakmaz. Playwright'ın tarayıcıları
+    /// (<c>ms-playwright</c>, <c>ms-playwright-go</c>) araçların kullandığı, kurulum kaydı olmayan bir önbellektir.
+    /// </summary>
+    private static readonly string[] ExcludedPrefixes = ["Microsoft", "Windows", "Intel", "NVIDIA", "AMD", "Realtek", "ms-playwright"];
 
     public static bool IsExcluded(string folderName) =>
         folderName.Length == 0

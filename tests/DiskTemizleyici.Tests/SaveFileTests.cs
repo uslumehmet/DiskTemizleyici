@@ -21,6 +21,14 @@ public class SaveFileTests
         Assert.True(SaveFiles.IsSave(@"C:\Users\u\Documents\My Games\Witcher\user.settings", @"C:\Users\u\Documents\My Games\Witcher"));
 
     [Fact]
+    public void Everything_in_a_unity_game_folder_is_a_save() =>
+        Assert.True(SaveFiles.IsSave(@"C:\Users\u\AppData\LocalLow\Team Cherry\Hollow Knight\user1.dat", @"C:\Users\u\AppData\LocalLow\Team Cherry\Hollow Knight"));
+
+    [Fact]
+    public void SavedGames_without_space_is_a_save_folder() =>
+        Assert.True(SaveFiles.IsSave(Path.Combine(Root, @"SNAppData\SavedGames\slot0000\gameinfo.json"), Root));
+
+    [Fact]
     public void Leftover_saves_start_unmarked_and_group_unticked()
     {
         using var dir = new TempDir();

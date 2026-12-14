@@ -63,7 +63,7 @@ public class LeftoverTests
     public void Excluded_and_odd_names_are_skipped()
     {
         using var dir = new TempDir();
-        foreach (string name in new[] { "Microsoft", "NVIDIA Corporation", "Packages", "{0D9E3B4F-0000-4000-8000-000000000001}", ".cache", "DiskTemizleyici", "pip" })
+        foreach (string name in new[] { "Microsoft", "NVIDIA Corporation", "Packages", "{0D9E3B4F-0000-4000-8000-000000000001}", ".cache", "DiskTemizleyici", "pip", "Hyper-V", "npm", "ms-playwright", "ms-playwright-go" })
         {
             dir.File($@"Local\{name}\x", 2 * MB, Old);
         }
