@@ -20,6 +20,8 @@ internal sealed class MainForm : Form
     private readonly CleanupPage _suggestionPage;
     private readonly TabPage _bigFilesTab;
     private readonly BigFilesPage _bigFilesPage;
+    private readonly TabPage _leftoverTab;
+    private readonly CleanupPage _leftoverPage;
 
     public MainForm(SettingsStore store, AppSettings settings)
     {
@@ -76,8 +78,28 @@ internal sealed class MainForm : Form
         };
         _bigFilesTab = new TabPage { UseVisualStyleBackColor = true };
         _bigFilesTab.Controls.Add(_bigFilesPage);
+        _leftoverPage = new CleanupPage(CleanupSection.Leftover);
+        _leftoverPage.FilesRecycled += (_, _) =>
+        {
+            // Geri Dönüşüm Kutusu'nun boyutu değişti; Gereksiz Dosyalar sekmesi yeniden taranır.
+            if (!_junkPage.IsBusy)
+            {
+                _junkPage.Analyze();
+            }
+        };
+        _leftoverTab = new TabPage { UseVisualStyleBackColor = true };
+        _leftoverTab.Controls.Add(_leftoverPage);
         _tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
-        _tabs.TabPages.AddRange([_junkTab, _suggestionTab, _bigFilesTab]);
+        _tabs.TabPages.AddRange([_junkTab, _suggestionTab, _bigFilesTab, _leftoverTab]);
+
+        // Artık Klasörler açılışta taranmaz (diğer sekmeleri yavaşlatmasın); sekme ilk açılınca taranır.
+        _tabs.SelectedIndexChanged += (_, _) =>
+        {
+            if (_tabs.SelectedTab == _leftoverTab && !_leftoverPage.HasAnalyzed)
+            {
+                _leftoverPage.Analyze();
+            }
+        };
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -103,9 +125,11 @@ internal sealed class MainForm : Form
         _junkTab.Text = Lang.T("Gereksiz Dosyalar", "Junk Files");
         _suggestionTab.Text = Lang.T("Öneriler", "Suggestions");
         _bigFilesTab.Text = Lang.T("Büyük Dosyalar", "Large Files");
+        _leftoverTab.Text = Lang.T("Artık Klasörler", "Leftover Folders");
         _junkPage.ApplyTexts();
         _suggestionPage.ApplyTexts();
         _bigFilesPage.ApplyTexts();
+        _leftoverPage.ApplyTexts();
         UpdateDrive();
     }
 
@@ -146,6 +170,7 @@ internal sealed class MainForm : Form
         _junkPage.Cancel();
         _suggestionPage.Cancel();
         _bigFilesPage.Cancel();
+        _leftoverPage.Cancel();
         base.OnFormClosing(e);
     }
 

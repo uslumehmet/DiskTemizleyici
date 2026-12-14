@@ -11,6 +11,9 @@ internal sealed class CategoryItem(CleanupCategory category)
 
     public CategoryState? State { get; set; }
 
+    /// <summary>Artık Klasörler satırı için: grubun kendisi; dil değişince kategori bundan yeniden oluşturulur.</summary>
+    public LeftoverGroup? Leftover { get; init; }
+
     /// <summary>Hazırda bekletme satırı için: açık mı (null = bilinmiyor).</summary>
     public bool? HibernationEnabled { get; set; }
 
@@ -145,9 +148,12 @@ internal sealed class CategoryList : ScrollableControl
         Lang.T("Ne siler: ", "What it deletes: ") + item.Category.WhatItDeletes + "\n"
         + Lang.T("Silersem ne olur: ", "What happens: ") + item.Category.WhatHappens;
 
-    /// <summary>Önerilerde adın altında öne çıkan cümle: "npm önbelleğini silerseniz 1,9 GB yer açılır."</summary>
+    /// <summary>
+    /// Adın altında öne çıkan yeşil satır. Önerilerde: "npm önbelleğini silerseniz 1,9 GB yer açılır."
+    /// Artık Klasörler'de: "Son kullanım: 11.03.2026".
+    /// </summary>
     private static string? Savings(CategoryItem item) =>
-        item.Category.Section == CleanupSection.Suggestion && item.CanInclude ? item.Category.Savings(item.Size) : null;
+        item.Category.Section is CleanupSection.Suggestion or CleanupSection.Leftover && item.CanInclude ? item.Category.Savings(item.Size) : null;
 
     // ------------------------------------------------------------------ ölçme ve çizme
 

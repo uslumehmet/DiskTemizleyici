@@ -4,8 +4,9 @@ using DiskTemizleyici.Core;
 namespace DiskTemizleyici;
 
 /// <summary>
-/// "Gereksiz Dosyalar" ve "Öneriler" sekmeleri. Solda kategoriler, sağda seçili kategorinin dosyaları,
-/// altta seçili toplam ve Temizle düğmesi.
+/// "Gereksiz Dosyalar", "Öneriler" ve "Artık Klasörler" sekmeleri. Solda kategoriler, sağda seçili kategorinin dosyaları,
+/// altta seçili toplam ve Temizle düğmesi. Artık Klasörler'de kategoriler katalogdan değil bulucudan gelir ve
+/// dosyalar silinmek yerine Geri Dönüşüm Kutusu'na gönderilir.
 /// </summary>
 internal sealed class CleanupPage : UserControl
 {
@@ -31,6 +32,8 @@ internal sealed class CleanupPage : UserControl
     private List<CategoryItem> _items = [];
     private CancellationTokenSource? _cts;
     private bool _busy;
+    private bool _analyzed;
+    private bool _scanStopped;
 
     public CleanupPage(CleanupSection section)
     {
@@ -127,7 +130,15 @@ internal sealed class CleanupPage : UserControl
     /// <summary>Temizlik ya da hazırda bekletme değişikliği yer açınca; sürücü çubuğu güncellenir.</summary>
     public event EventHandler? SpaceChanged;
 
+    /// <summary>Artık Klasörler'de dosyalar Geri Dönüşüm Kutusu'na gönderilince; Gereksiz Dosyalar yeniden taranır.</summary>
+    public event EventHandler? FilesRecycled;
+
     public bool IsBusy => _busy;
+
+    /// <summary>Sayfa en az bir kez taranmaya başladıysa true. Artık Klasörler sekmesi ilk açılınca taranır.</summary>
+    public bool HasAnalyzed => _analyzed;
+
+    private bool IsLeftover => _section == CleanupSection.Leftover;
 
     public void Cancel() => _cts?.Cancel();
 
@@ -142,24 +153,46 @@ internal sealed class CleanupPage : UserControl
 
     public void ApplyTexts()
     {
-        _introLabel.Text = _section == CleanupSection.Junk
-            ? Lang.T("Silinmesi güvenli geçici dosyalar. İşaretlediğiniz dosyalar kalıcı olarak silinir; bir kategoriye tıklayınca silinecek dosyaları tek tek görebilir, istemediklerinizin tikini kaldırabilirsiniz.",
-                     "Temporary files that are safe to delete. Ticked files are deleted permanently; click a category to see every file it will delete and untick the ones you want to keep.")
-            : Lang.T("Bunlar yer açar ama her birinin bir bedeli var. Hiçbiri baştan işaretli değil; altındaki açıklamayı okuyup karar verin.",
-                     "These free up space, but each has a cost. None is ticked to start with; read the explanation under each one and decide.");
+        _introLabel.Text = _section switch
+        {
+            CleanupSection.Junk => Lang.T("Silinmesi güvenli geçici dosyalar. İşaretlediğiniz dosyalar kalıcı olarak silinir; bir kategoriye tıklayınca silinecek dosyaları tek tek görebilir, istemediklerinizin tikini kaldırabilirsiniz.",
+                                          "Temporary files that are safe to delete. Ticked files are deleted permanently; click a category to see every file it will delete and untick the ones you want to keep."),
+            CleanupSection.Leftover => Lang.T("Kaldırdığınız programlardan kalmış görünen klasörler. Hiçbiri baştan işaretli değil; altındaki açıklamayı okuyup karar verin. İşaretledikleriniz Geri Dönüşüm Kutusu'na gönderilir, gerekirse geri alabilirsiniz.",
+                                              "Folders that appear to be left over from programs you uninstalled. None is ticked to start with; read the explanation under each one and decide. Ticked items are sent to the Recycle Bin, so you can restore them if needed."),
+            _ => Lang.T("Bunlar yer açar ama her birinin bir bedeli var. Hiçbiri baştan işaretli değil; altındaki açıklamayı okuyup karar verin.",
+                        "These free up space, but each has a cost. None is ticked to start with; read the explanation under each one and decide."),
+        };
         _markAllButton.Text = Lang.T("Tümünü işaretle", "Tick all");
         _unmarkAllButton.Text = Lang.T("Tümünün tikini kaldır", "Untick all");
-        _analyzeButton.Text = Lang.T("Yeniden analiz et", "Analyze again");
+        _analyzeButton.Text = IsLeftover ? Lang.T("Yeniden tara", "Scan again") : Lang.T("Yeniden analiz et", "Analyze again");
         _stopButton.Text = Lang.T("Durdur", "Stop");
-        _cleanButton.Text = Lang.T("Temizle", "Clean");
-        _fileList.SetColumns(
+        _cleanButton.Text = IsLeftover ? Lang.T("Geri Dönüşüm Kutusu'na gönder", "Send to the Recycle Bin") : Lang.T("Temizle", "Clean");
+        var columns = new List<(string Text, int Width, bool RightAlign)>
+        {
             (Lang.T("Dosya", "File"), 0, false),
             (Lang.T("Boyut", "Size"), 80, true),
-            (Lang.T("Değiştirilme", "Modified"), 125, false));
-
-        // Kategori metinleri katalogdan yeni dilde alınır; tarama sonuçları korunur.
-        if (_items.Count > 0)
+            (Lang.T("Değiştirilme", "Modified"), 125, false),
+        };
+        if (IsLeftover)
         {
+            columns.Add((Lang.T("Not", "Note"), 90, false));
+        }
+
+        _fileList.SetColumns([.. columns]);
+
+        if (IsLeftover)
+        {
+            // Grup metinleri yeni dilde yeniden oluşturulur; tarama sonuçları korunur.
+            foreach (var item in _items.Where(i => i.Leftover is not null))
+            {
+                item.Category = item.Leftover!.ToCategory();
+            }
+
+            _categoryList.Remeasure();
+        }
+        else if (_items.Count > 0)
+        {
+            // Kategori metinleri katalogdan yeni dilde alınır; tarama sonuçları korunur.
             var fresh = CategoryCatalog.Build(KnownFolders.FromEnvironment()).ToDictionary(c => c.Id);
             foreach (var item in _items)
             {
@@ -182,6 +215,13 @@ internal sealed class CleanupPage : UserControl
     {
         if (_busy)
         {
+            return;
+        }
+
+        _analyzed = true;
+        if (IsLeftover)
+        {
+            AnalyzeLeftovers();
             return;
         }
 
@@ -277,6 +317,60 @@ internal sealed class CleanupPage : UserControl
         UpdateSummary();
     }
 
+    /// <summary>Artık klasörleri bulur. Kurulu programları okumak ve klasörleri gezmek arka planda yapılır.</summary>
+    private async void AnalyzeLeftovers()
+    {
+        _items = [];
+        _categoryList.SetItems(_items);
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        _scanStopped = false;
+        SetBusy(true, 1);
+        ShowSelected();
+        _summaryLabel.Text = Lang.T("Taranıyor…", "Scanning…");
+        var now = DateTime.UtcNow;
+        var progress = new Progress<(int Done, int Total)>(p =>
+        {
+            if (_busy)
+            {
+                _progressBar.Maximum = Math.Max(1, p.Total);
+                _progressBar.Value = Math.Min(_progressBar.Maximum, p.Done);
+            }
+        });
+
+        IReadOnlyList<LeftoverGroup> groups = [];
+        try
+        {
+            groups = await Task.Run(() =>
+            {
+                var (places, installed) = InstalledSoftwareReader.ReadMachine();
+                return LeftoverFinder.Find(places, installed, now, progress, token);
+            }, token);
+        }
+        catch (OperationCanceledException)
+        {
+            _scanStopped = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Bulucu bunları kendisi yutar; yine de bir kaynak okunamazsa sekme boş gösterilir, uygulama çökmez.
+        }
+
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _items = groups
+            .Select(g => new CategoryItem(g.ToCategory()) { Leftover = g, State = new CategoryState(g.ToScan(), now) })
+            .ToList();
+        SetBusy(false, 0);
+        _categoryList.SetItems(_items);
+        _categoryList.SelectFirst();
+        ShowSelected();
+        UpdateSummary();
+    }
+
     // ------------------------------------------------------------------ sağ taraf
 
     private void ShowSelected()
@@ -288,8 +382,16 @@ internal sealed class CleanupPage : UserControl
 
         if (item is null)
         {
-            _detailHeader.Text = "";
-            _detailNote.Text = "";
+            bool nothingFound = IsLeftover && _analyzed && !_busy;
+            _detailHeader.Text = !IsLeftover ? ""
+                : _busy ? Lang.T("Taranıyor…", "Scanning…")
+                : _scanStopped ? Lang.T("Tarama durduruldu.", "The scan was stopped.")
+                : nothingFound ? Lang.T("Artık klasör bulunamadı.", "No leftover folders found.")
+                : "";
+            _detailNote.Text = nothingFound && !_scanStopped
+                ? Lang.T("Son 30 gün içinde kullanılan ve 1 MB'tan küçük klasörler gösterilmez.",
+                         "Folders used in the last 30 days and folders under 1 MB are not shown.")
+                : "";
             _fileList.SetRows([], new HashSet<string>());
             return;
         }
@@ -311,21 +413,38 @@ internal sealed class CleanupPage : UserControl
         _detailHeader.Text = Lang.T(
             $"{item.Category.Name} · {SizeText.Count(state.Scan.Files.Count)} dosya, {SizeText.Format(state.Scan.TotalSize)}",
             $"{item.Category.Name} · {SizeText.Count(state.Scan.Files.Count)} files, {SizeText.Format(state.Scan.TotalSize)}");
-        _detailNote.Text = state.Scan.Files.Count > 0 && !state.Included
-            ? Lang.T("Kategorinin kutusu işaretli değil; Temizle bu dosyalara dokunmaz.", "The category is not ticked; Clean will not touch these files.")
-            : "";
+        _detailNote.Text = state.Scan.Files.Count == 0 || state.Included ? ""
+            : IsLeftover ? Lang.T("Grubun kutusu işaretli değil; bu dosyalar gönderilmez.", "The group is not ticked; these files will not be sent.")
+            : Lang.T("Kategorinin kutusu işaretli değil; Temizle bu dosyalara dokunmaz.", "The category is not ticked; Clean will not touch these files.");
 
         var now = DateTime.UtcNow;
         string recentTip = Lang.T(
             "Son 24 saatte değişti; o an çalışan bir program ya da kurulum kullanıyor olabilir. Bu yüzden baştan işaretsiz.",
             "Changed in the last 24 hours; a running program or installer may be using it, so it starts unticked.");
+        string saveNote = Lang.T("Oyun kaydı", "Game save");
+        string saveTip = Lang.T("Oyun kaydı; bu yüzden baştan işaretsiz.", "A game save, so it starts unticked.");
         var rows = state.Scan.Files
             .OrderByDescending(f => f.Size)
-            .Select(f => new ListRow(
-                f.Path,
-                [f.ShownPath, SizeText.Format(f.Size), f.LastWriteTimeUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)],
-                Checkable: true,
-                Tooltip: state.Category.UncheckRecentFiles && DefaultMarks.IsRecent(f, now) ? f.ShownPath + "\n" + recentTip : f.ShownPath))
+            .Select(f =>
+            {
+                string modified = f.LastWriteTimeUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+                if (IsLeftover)
+                {
+                    bool save = SaveFiles.IsSave(f.Path, f.Root);
+                    return new ListRow(
+                        f.Path,
+                        [f.ShownPath, SizeText.Format(f.Size), modified, save ? saveNote : ""],
+                        Checkable: true,
+                        Tooltip: save ? f.ShownPath + "\n" + saveTip : f.ShownPath,
+                        Warning: save);
+                }
+
+                return new ListRow(
+                    f.Path,
+                    [f.ShownPath, SizeText.Format(f.Size), modified],
+                    Checkable: true,
+                    Tooltip: state.Category.UncheckRecentFiles && DefaultMarks.IsRecent(f, now) ? f.ShownPath + "\n" + recentTip : f.ShownPath);
+            })
             .ToList();
         _fileList.SetRows(rows, state.Marked);
     }
@@ -409,6 +528,12 @@ internal sealed class CleanupPage : UserControl
             return;
         }
 
+        if (IsLeftover)
+        {
+            await RecycleLeftoversAsync();
+            return;
+        }
+
         var included = _items.Where(i => i.Included).ToList();
         var files = included.SelectMany(i => i.State!.FilesToDelete()).ToList();
         bool turnOffHibernation = included.Any(i => i.Category.Kind == CategoryKind.Hibernation);
@@ -466,6 +591,105 @@ internal sealed class CleanupPage : UserControl
         SetBusy(false, 0);
         SpaceChanged?.Invoke(this, EventArgs.Empty);
         using (var report = new ReportForm(result, hibernationDone, hibernationError))
+        {
+            report.ShowDialog(this);
+        }
+
+        Analyze();
+    }
+
+    /// <summary>
+    /// İşaretli grupların tikli dosyalarını Geri Dönüşüm Kutusu'na gönderir. Bütün dosyaları tikli klasörler tek parça
+    /// gider. Her parça göndermeden hemen önce yeniden denetlenir. Windows'un pencereleri açık kalır: Geri Dönüşüm
+    /// Kutusu'na sığmayan bir şey için Windows kalıcı silmeyi sorar.
+    /// </summary>
+    private async Task RecycleLeftoversAsync()
+    {
+        var included = _items.Where(i => i.Included).ToList();
+        int count = included.Sum(i => i.State!.MarkedCount);
+        long size = included.Sum(i => i.State!.MarkedSize);
+        if (count == 0)
+        {
+            return;
+        }
+
+        bool saves = included.Any(i => i.State!.Scan.Files.Any(f => i.State.Marked.Contains(f.Path) && SaveFiles.IsSave(f.Path, f.Root)));
+        string question = Lang.T(
+            $"{SizeText.Count(count)} dosya ({SizeText.Format(size)}) Geri Dönüşüm Kutusu'na gönderilecek.",
+            $"{SizeText.Count(count)} files ({SizeText.Format(size)}) will be sent to the Recycle Bin.");
+        if (saves)
+        {
+            question += "\n\n" + Lang.T("Seçtikleriniz arasında oyun kayıtları var.", "Your selection includes game saves.");
+        }
+
+        question += "\n\n" + Lang.T("Devam edilsin mi?", "Continue?");
+        if (MessageBox.Show(this, question, Title(), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        {
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        SetBusy(true, count);
+        _summaryLabel.Text = Lang.T("Gönderiliyor…", "Sending…");
+        var plans = included
+            .Select(i => (Roots: i.Category.Roots.Select(r => r.Path).ToList(), Marked: new HashSet<string>(i.State!.Marked, StringComparer.OrdinalIgnoreCase)))
+            .ToList();
+
+        bool cancelled = false;
+        List<RecycleBatch> batches = [];
+        try
+        {
+            batches = await Task.Run(() => plans.SelectMany(p => RecycleBatches.Plan(p.Roots, p.Marked, token)).ToList(), token);
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+        }
+
+        int sent = 0;
+        long sentSize = 0;
+        int done = 0;
+        var skipped = new List<SkippedFile>();
+        foreach (var batch in batches)
+        {
+            if (token.IsCancellationRequested || IsDisposed)
+            {
+                cancelled = true;
+                break;
+            }
+
+            string? error = !RecycleBatches.IsStillSafe(batch)
+                ? Lang.T("Güvenlik: dosya izin verilen klasörün dışında ya da bir bağlantının arkasında, dokunulmadı.",
+                         "Safety: the file is outside the allowed folder or behind a link, so it was left alone.")
+                : batch.IsDirectory ? WindowsActions.SendFolderToRecycleBin(batch.Path) : WindowsActions.SendToRecycleBin(batch.Path);
+            if (error is null)
+            {
+                sent += batch.FileCount;
+                sentSize += batch.Size;
+            }
+            else
+            {
+                skipped.Add(new SkippedFile(batch.Path, error));
+            }
+
+            done += batch.FileCount;
+            _progressBar.Value = Math.Min(_progressBar.Maximum, done);
+
+            // Durdur düğmesine basılabilsin.
+            await Task.Delay(1);
+        }
+
+        var roots = plans.SelectMany(p => p.Roots).ToList();
+        await Task.Run(() => SafeDeleter.RemoveEmptyFolders(roots, includeRoots: true));
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        SetBusy(false, 0);
+        FilesRecycled?.Invoke(this, EventArgs.Empty);
+        using (var report = new ReportForm(new DeleteResult(sent, sentSize, skipped, cancelled), false, null, recycled: true))
         {
             report.ShowDialog(this);
         }
