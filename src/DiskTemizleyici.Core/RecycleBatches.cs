@@ -29,13 +29,36 @@ public static class RecycleBatches
         var batches = new List<RecycleBatch>();
         foreach (string root in roots)
         {
-            if (Directory.Exists(root) && !File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
+            if (IsPlainFolder(root))
             {
                 batches.AddRange(Visit(new DirectoryInfo(root), root, marked, ct).Batches);
             }
         }
 
         return batches;
+    }
+
+    /// <summary>
+    /// Bir klasör parçasını göndermeden hemen önce yeniden hesaplar: plandan sonra içine görülmemiş bir dosya eklendiyse
+    /// ya da bir bağlantı oluştuysa klasör artık tek parça değildir ve parçaları döner. Hâlâ tamsa güncel hâliyle kendisi
+    /// döner, artık yoksa boş. Dosya parçaları olduğu gibi döner.
+    /// </summary>
+    public static IReadOnlyList<RecycleBatch> Recheck(RecycleBatch batch, ISet<string> marked, CancellationToken ct = default) =>
+        !batch.IsDirectory ? [batch]
+        : IsPlainFolder(batch.Path) ? Visit(new DirectoryInfo(batch.Path), batch.Root, marked, ct).Batches
+        : [];
+
+    /// <summary>Klasör var ve bağlantı değil. Tam o sırada silinen ya da okunamayan klasörde false (hata fırlatmaz).</summary>
+    private static bool IsPlainFolder(string path)
+    {
+        try
+        {
+            return Directory.Exists(path) && !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Gönderilmeden hemen önce: parça hâlâ kendi kökünün içinde mi, arada ya da kendisi bir bağlantı mı.</summary>

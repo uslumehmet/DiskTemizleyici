@@ -34,6 +34,7 @@ internal sealed class CleanupPage : UserControl
     private bool _busy;
     private bool _analyzed;
     private bool _scanStopped;
+    private string? _scanError;
 
     public CleanupPage(CleanupSection section)
     {
@@ -325,6 +326,7 @@ internal sealed class CleanupPage : UserControl
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _scanStopped = false;
+        _scanError = null;
         SetBusy(true, 1);
         ShowSelected();
         _summaryLabel.Text = Lang.T("Taranıyor…", "Scanning…");
@@ -351,9 +353,11 @@ internal sealed class CleanupPage : UserControl
         {
             _scanStopped = true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Bulucu bunları kendisi yutar; yine de bir kaynak okunamazsa sekme boş gösterilir, uygulama çökmez.
+            // Kurulu programlar eksik okunursa kurulu bir program artık sanılabilirdi; bu yüzden yarım sonuç
+            // gösterilmez, tarama hatasıyla biter. async void içinden kaçan bir hata da uygulamayı kapatırdı.
+            _scanError = ex.Message;
         }
 
         if (IsDisposed)
@@ -382,15 +386,16 @@ internal sealed class CleanupPage : UserControl
 
         if (item is null)
         {
-            bool nothingFound = IsLeftover && _analyzed && !_busy;
+            bool nothingFound = IsLeftover && _analyzed && !_busy && !_scanStopped && _scanError is null;
             _detailHeader.Text = !IsLeftover ? ""
                 : _busy ? Lang.T("Taranıyor…", "Scanning…")
                 : _scanStopped ? Lang.T("Tarama durduruldu.", "The scan was stopped.")
+                : _scanError is not null ? Lang.T("Tarama tamamlanamadı.", "The scan could not be completed.")
                 : nothingFound ? Lang.T("Artık klasör bulunamadı.", "No leftover folders found.")
                 : "";
-            _detailNote.Text = nothingFound && !_scanStopped
-                ? Lang.T("Son 30 gün içinde kullanılan ve 1 MB'tan küçük klasörler gösterilmez.",
-                         "Folders used in the last 30 days and folders under 1 MB are not shown.")
+            _detailNote.Text = _scanError is not null && IsLeftover && !_busy ? _scanError
+                : nothingFound ? Lang.T("Son 30 gün içinde kullanılan ve 1 MB'tan küçük klasörler gösterilmez.",
+                                        "Folders used in the last 30 days and folders under 1 MB are not shown.")
                 : "";
             _fileList.SetRows([], new HashSet<string>());
             return;
@@ -632,56 +637,37 @@ internal sealed class CleanupPage : UserControl
         var token = _cts.Token;
         SetBusy(true, count);
         _summaryLabel.Text = Lang.T("Gönderiliyor…", "Sending…");
-        var plans = included
-            .Select(i => (Roots: i.Category.Roots.Select(r => r.Path).ToList(), Marked: new HashSet<string>(i.State!.Marked, StringComparer.OrdinalIgnoreCase)))
+        var selections = included
+            .Select(i => new LeftoverSelection(
+                i.Category.Roots.Select(r => r.Path).ToList(),
+                new HashSet<string>(i.State!.Marked, StringComparer.OrdinalIgnoreCase)))
             .ToList();
-
-        bool cancelled = false;
-        List<RecycleBatch> batches = [];
-        try
+        var progress = new Progress<int>(done =>
         {
-            batches = await Task.Run(() => plans.SelectMany(p => RecycleBatches.Plan(p.Roots, p.Marked, token)).ToList(), token);
-        }
-        catch (OperationCanceledException)
+            if (_busy)
+            {
+                _progressBar.Value = Math.Min(_progressBar.Maximum, done);
+            }
+        });
+
+        // Gönderme arka planda yürür, böylece Durdur her an çalışır. Her parça Windows'un pencereleri (Geri Dönüşüm
+        // Kutusu'na sığmayan dosya sorusu gibi) bu pencerenin önünde açılsın diye arayüz iş parçacığında gönderilir.
+        string? SendOnUiThread(RecycleBatch batch)
         {
-            cancelled = true;
-        }
-
-        int sent = 0;
-        long sentSize = 0;
-        int done = 0;
-        var skipped = new List<SkippedFile>();
-        foreach (var batch in batches)
-        {
-            if (token.IsCancellationRequested || IsDisposed)
+            try
             {
-                cancelled = true;
-                break;
+                return Invoke(() => batch.IsDirectory
+                    ? WindowsActions.SendFolderToRecycleBin(batch.Path)
+                    : WindowsActions.SendToRecycleBin(batch.Path));
             }
-
-            string? error = !RecycleBatches.IsStillSafe(batch)
-                ? Lang.T("Güvenlik: dosya izin verilen klasörün dışında ya da bir bağlantının arkasında, dokunulmadı.",
-                         "Safety: the file is outside the allowed folder or behind a link, so it was left alone.")
-                : batch.IsDirectory ? WindowsActions.SendFolderToRecycleBin(batch.Path) : WindowsActions.SendToRecycleBin(batch.Path);
-            if (error is null)
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
             {
-                sent += batch.FileCount;
-                sentSize += batch.Size;
+                // Pencere kapandı; geri kalanı gönderilmez.
+                throw new OperationCanceledException(ex.Message, ex);
             }
-            else
-            {
-                skipped.Add(new SkippedFile(batch.Path, error));
-            }
-
-            done += batch.FileCount;
-            _progressBar.Value = Math.Min(_progressBar.Maximum, done);
-
-            // Durdur düğmesine basılabilsin.
-            await Task.Delay(1);
         }
 
-        var roots = plans.SelectMany(p => p.Roots).ToList();
-        await Task.Run(() => SafeDeleter.RemoveEmptyFolders(roots, includeRoots: true));
+        var result = await Task.Run(() => LeftoverRecycler.Send(selections, SendOnUiThread, progress, token));
         if (IsDisposed)
         {
             return;
@@ -689,7 +675,7 @@ internal sealed class CleanupPage : UserControl
 
         SetBusy(false, 0);
         FilesRecycled?.Invoke(this, EventArgs.Empty);
-        using (var report = new ReportForm(new DeleteResult(sent, sentSize, skipped, cancelled), false, null, recycled: true))
+        using (var report = new ReportForm(result, false, null, recycled: true))
         {
             report.ShowDialog(this);
         }
