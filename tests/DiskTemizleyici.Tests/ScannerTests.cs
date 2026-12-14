@@ -102,6 +102,8 @@ public class ScannerTests
     [InlineData(@"C:\a\b\..\..\x.txt", @"C:\a", false)]
     [InlineData(@"C:\MEMORY.DMP", @"C:\MEMORY.DMP", true)]
     [InlineData(@"C:\a", @"C:\a\b", false)]
+    [InlineData(@"C:\Program Files", @"C:\", true)]
+    [InlineData(@"D:\x", @"C:\", false)]
     public void PathGuard_rules(string path, string root, bool expected) =>
         Assert.Equal(expected, PathGuard.IsInside(path, root));
 
