@@ -72,16 +72,32 @@ public static class SafeDeleter
     }
 
     /// <summary>
-    /// Köklerin altında boş kalmış klasörleri alttan üste doğru siler. Kökün kendisi ve bağlantılar silinmez,
-    /// bağlantıların içine de girilmez.
+    /// Köklerin altında boş kalmış klasörleri alttan üste doğru siler. Bağlantılar silinmez, içlerine de girilmez.
     /// </summary>
-    public static void RemoveEmptyFolders(IEnumerable<string> roots)
+    /// <param name="includeRoots">True ise boş kalan kökün kendisi de silinir (artık klasörlerde); değilse kök durur.</param>
+    public static void RemoveEmptyFolders(IEnumerable<string> roots, bool includeRoots = false)
     {
         foreach (string root in roots)
         {
-            if (Directory.Exists(root))
+            if (!Directory.Exists(root))
             {
-                RemoveEmptyChildren(new DirectoryInfo(root));
+                continue;
+            }
+
+            var folder = new DirectoryInfo(root);
+            RemoveEmptyChildren(folder);
+            if (includeRoots && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                try
+                {
+                    if (!folder.EnumerateFileSystemInfos().Any())
+                    {
+                        folder.Delete(recursive: false);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
         }
     }
