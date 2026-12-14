@@ -12,11 +12,12 @@ A small Windows app that cleans up unneeded files to free disk space. It shows e
 
 ## What it does
 
-It has three tabs:
+It has four tabs:
 
 - **Junk Files:** %TEMP%, Windows\Temp, crash dumps, Windows error reports, thumbnail cache, Prefetch and the Recycle Bin
 - **Suggestions:** pip, npm, Yarn, NuGet, Gradle, Maven, Cargo and Go caches; Chrome, Edge, Brave, Opera and Firefox caches; Windows Update and Delivery Optimization caches; turning off hibernation. Only what exists on your PC is listed, largest first: "Deleting the npm cache frees 1.9 GB."
 - **Large Files:** the 100, 500 or 1000 largest files on a drive or in a folder you choose
+- **Leftover Folders:** folders left behind by games and programs you uninstalled (settings, caches, crash reports, game saves), grouped by program. It looks in AppData, ProgramData, Program Files, Documents\My Games, Saved Games and your Steam libraries. A folder counts as leftover when nothing matches it in Windows' list of installed programs, Steam's and Epic's installed games, the Start menu, shortcuts on the desktop or running programs. The tab is scanned the first time you open it
 
 On every tab:
 
@@ -34,6 +35,7 @@ On every tab:
 - For browsers only the cache is deleted. Cookies, history and saved passwords are not
 - Large files are not deleted permanently; they go to the Recycle Bin. `pagefile.sys`, `hiberfil.sys` and files in folders such as Windows and Program Files are listed but cannot be ticked
 - After turning off hibernation you can turn it back on from the same place
+- On the Leftover Folders tab no group is ticked to start with, and what you tick goes to the Recycle Bin. Folders used in the last 30 days, folders under 1 MB, and Windows, Microsoft and driver (Intel, NVIDIA, AMD, Realtek) folders are not listed. Game saves start unticked; unless the game uses cloud saves, they do not come back once deleted. Folders that contain an .exe get a warning that they may be a program that runs without being installed
 
 It does not clean the registry. Cleaning the registry frees no space, does not make the PC faster and can break things. The app does not connect to the internet.
 

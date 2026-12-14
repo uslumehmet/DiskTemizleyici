@@ -12,11 +12,12 @@ Windows'ta gereksiz dosyaları temizleyip diskte yer açan küçük bir uygulama
 
 ## Neler yapabiliyor?
 
-Üç sekmesi var:
+Dört sekmesi var:
 
 - **Gereksiz Dosyalar:** %TEMP%, Windows\Temp, çökme dökümleri, Windows hata raporları, küçük resim önbelleği, Prefetch ve Geri Dönüşüm Kutusu
 - **Öneriler:** pip, npm, Yarn, NuGet, Gradle, Maven, Cargo ve Go önbellekleri; Chrome, Edge, Brave, Opera ve Firefox önbellekleri; Windows Update ve Teslim İyileştirme önbellekleri; hazırda bekletmeyi kapatma. Yalnızca bilgisayarda bulunanlar, en çok yer açandan başlayarak listelenir: "npm önbelleğini silerseniz 1,9 GB yer açılır."
 - **Büyük Dosyalar:** Seçtiğiniz sürücüdeki ya da klasördeki en büyük 100, 500 veya 1000 dosya
+- **Artık Klasörler:** Kaldırdığınız oyun ve programlardan geriye kalan klasörler (ayarlar, önbellekler, çökme raporları, oyun kayıtları), programa göre gruplanmış olarak. AppData, ProgramData, Program Files, Belgeler\My Games, Saved Games ve Steam kütüphanelerine bakılır. Bir klasör, Windows'un kurulu programlar listesinde, Steam ve Epic'in kurulu oyunlarında, Başlat menüsünde, masaüstündeki kısayollarda ya da çalışan programlarda karşılığı yoksa artık sayılır. Sekme ilk açıldığında taranır
 
 Her sekmede:
 
@@ -34,6 +35,7 @@ Her sekmede:
 - Tarayıcılarda yalnızca önbellek silinir. Çerezler, geçmiş ve kayıtlı parolalar silinmez
 - Büyük dosyalar kalıcı olarak silinmez, Geri Dönüşüm Kutusu'na gönderilir. `pagefile.sys`, `hiberfil.sys` ve Windows, Program Files gibi klasörlerdeki dosyalar listede görünür ama işaretlenemez
 - Hazırda bekletme kapatıldıktan sonra aynı yerden yeniden açılabilir
+- Artık Klasörler'de hiçbir grup baştan işaretli gelmez ve seçilenler Geri Dönüşüm Kutusu'na gönderilir. Son 30 gün içinde kullanılmış ya da 1 MB'tan küçük klasörler, Windows, Microsoft ve sürücü (Intel, NVIDIA, AMD, Realtek) klasörleri listelenmez. Oyun kayıtları baştan işaretsizdir; oyun bulut kaydı kullanmıyorsa silinince geri gelmez. İçinde .exe olan klasörler için kurulmadan çalışan bir program olabileceği uyarısı gösterilir
 
 Kayıt defteri (registry) temizliği yapmaz. Kayıt defterini temizlemek yer açmaz, bilgisayarı hızlandırmaz ve bir şeyleri bozabilir. Uygulama internete bağlanmaz.
 
